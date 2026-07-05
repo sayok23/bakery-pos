@@ -1,0 +1,640 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sarkar Bekari — Table Manager</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;0,9..144,700;1,9..144,500&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#221E19; --ink-soft:#5B5348;
+    --paper:#EFE7D8; --paper-2:#F7F2E7; --card:#FBF8F1; --line:#D9CFBB;
+    --saffron:#E1992F; --saffron-deep:#B9741A;
+    --olive:#6B7250; --olive-deep:#4E5439;
+    --brick:#B8461F;
+    --shadow: 0 1px 0 rgba(34,30,25,0.06), 0 8px 20px -12px rgba(34,30,25,0.35);
+    --radius: 3px;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background: radial-gradient(circle at 1px 1px, rgba(34,30,25,0.05) 1px, transparent 0) 0 0/22px 22px, var(--paper);
+    color:var(--ink); font-family:'Inter',sans-serif; min-height:100vh; -webkit-font-smoothing:antialiased;
+  }
+  ::selection{ background:var(--saffron); color:var(--ink); }
+  .app{ max-width:1180px; margin:0 auto; padding:24px 20px 80px; }
+
+  header.top{ display:flex; align-items:flex-end; justify-content:space-between; padding-bottom:16px;
+    border-bottom:2px solid var(--ink); margin-bottom:8px; flex-wrap:wrap; gap:14px; }
+  .brand-eyebrow{ font-family:'IBM Plex Mono',monospace; font-size:11px; letter-spacing:.14em;
+    text-transform:uppercase; color:var(--olive-deep); margin:0 0 4px; }
+  .brand-name{ font-family:'Fraunces',serif; font-weight:700; font-size:32px; margin:0; letter-spacing:-0.01em; }
+
+  .identity{ display:flex; align-items:center; gap:8px; font-family:'IBM Plex Mono',monospace; font-size:12px; }
+  .identity input, .identity select{
+    font-family:'IBM Plex Mono',monospace; font-size:12px; border:1px solid var(--line); border-radius:14px;
+    padding:6px 10px; background:var(--card); color:var(--ink);
+  }
+  .identity select{ cursor:pointer; }
+
+  .sync-bar{ display:flex; align-items:center; gap:8px; justify-content:flex-end; margin:0 0 18px;
+    font-family:'IBM Plex Mono',monospace; font-size:11px; color:var(--ink-soft); }
+  .sync-dot{ width:7px; height:7px; border-radius:50%; background:var(--olive); }
+  .sync-dot.syncing{ background:var(--saffron-deep); animation:pulse 0.9s infinite; }
+  @keyframes pulse{ 0%,100%{opacity:1;} 50%{opacity:.3;} }
+  .shared-note{ font-family:'IBM Plex Mono',monospace; font-size:10.5px; color:var(--ink-soft);
+    background:rgba(107,114,80,0.1); border:1px solid rgba(107,114,80,0.25); border-radius:14px;
+    padding:4px 10px; margin-left:8px; }
+
+  nav.tabs{ display:flex; gap:4px; margin-bottom:26px; }
+  nav.tabs button{ font-family:'IBM Plex Mono',monospace; font-size:12.5px; letter-spacing:.06em;
+    text-transform:uppercase; background:none; border:none; cursor:pointer; padding:10px 16px;
+    color:var(--ink-soft); position:relative; border-radius:2px 2px 0 0; }
+  nav.tabs button.active{ color:var(--ink); font-weight:600; }
+  nav.tabs button.active::after{ content:""; position:absolute; left:10px; right:10px; bottom:-2px; height:3px; background:var(--saffron-deep); }
+  nav.tabs button:hover{ color:var(--ink); }
+
+  section{ display:none; }
+  section.active{ display:block; }
+
+  .grid-tables{ display:grid; grid-template-columns:repeat(auto-fill,minmax(190px,1fr)); gap:16px; }
+  .ticket{ background:var(--card); border:1px solid var(--line); border-radius:var(--radius);
+    padding:16px 16px 14px; position:relative; cursor:pointer; box-shadow:var(--shadow);
+    transition:transform .12s ease, box-shadow .12s ease; }
+  .ticket:hover{ transform:translateY(-2px); box-shadow:0 2px 0 rgba(34,30,25,0.08), 0 14px 26px -14px rgba(34,30,25,0.45); }
+  .ticket::before{ content:""; position:absolute; top:-7px; left:50%; transform:translateX(-50%);
+    width:14px; height:14px; background:var(--paper); border-radius:50%; border:1px solid var(--line); }
+  .ticket-tear{ border-bottom:1.5px dashed var(--line); margin:10px 0 12px; height:0; }
+  .ticket .tnum{ font-family:'Fraunces',serif; font-weight:700; font-size:22px; }
+  .status-pill{ display:inline-block; font-family:'IBM Plex Mono',monospace; font-size:10px;
+    letter-spacing:.08em; text-transform:uppercase; padding:3px 8px; border-radius:20px; margin-top:6px; border:1px solid transparent; }
+  .status-available{ color:var(--olive-deep); background:rgba(107,114,80,0.12); border-color:rgba(107,114,80,0.25);}
+  .status-occupied{ color:var(--saffron-deep); background:rgba(225,153,47,0.18); border-color:rgba(225,153,47,0.35);}
+  .status-ready{ color:#fff; background:var(--brick); }
+  .status-ready .dot-pulse{ display:inline-block; width:6px; height:6px; border-radius:50%; background:#fff; margin-right:5px; animation:pulse 1.2s infinite; }
+  .ticket .meta{ font-family:'IBM Plex Mono',monospace; font-size:11px; color:var(--ink-soft); margin-top:10px;}
+  .ticket .served{ font-family:'IBM Plex Mono',monospace; font-size:10.5px; color:var(--ink-soft); margin-top:2px; }
+  .ticket .amt{ font-family:'IBM Plex Mono',monospace; font-size:18px; font-weight:600; margin-top:2px; }
+
+  .ticket-add{ display:flex; align-items:center; justify-content:center; flex-direction:column; gap:6px;
+    border:1.5px dashed var(--line); background:transparent; box-shadow:none; color:var(--ink-soft); min-height:118px; }
+  .ticket-add:hover{ border-color:var(--saffron-deep); color:var(--saffron-deep); transform:none; }
+  .ticket-add .plus{ font-family:'Fraunces',serif; font-size:26px; }
+
+  .grid-tables-header{ display:flex; justify-content:space-between; align-items:baseline; margin-bottom:14px; }
+  .grid-tables-header h2{ font-family:'Fraunces',serif; font-size:18px; margin:0; font-weight:600;}
+  .grid-tables-header span{ font-family:'IBM Plex Mono',monospace; font-size:12px; color:var(--ink-soft);}
+
+  .search-wrap{ position:relative; margin-bottom:18px; }
+  .search-wrap svg{ position:absolute; left:14px; top:50%; transform:translateY(-50%); opacity:.5; }
+  input.search{ width:100%; padding:13px 16px 13px 42px; font-family:'Inter',sans-serif; font-size:14.5px;
+    border:1.5px solid var(--line); border-radius:24px; background:var(--card); color:var(--ink); outline:none;
+    transition:border-color .15s, box-shadow .15s; }
+  input.search:focus{ border-color:var(--saffron-deep); box-shadow:0 0 0 4px rgba(225,153,47,0.15); }
+  input.search::placeholder{ color:#9C9384; }
+
+  .chip-row{ display:flex; gap:8px; flex-wrap:wrap; margin-bottom:20px; }
+  .chip{ font-family:'IBM Plex Mono',monospace; font-size:11.5px; letter-spacing:.03em; padding:6px 13px;
+    border-radius:20px; border:1px solid var(--line); background:var(--card); cursor:pointer; color:var(--ink-soft); }
+  .chip.active{ background:var(--ink); color:var(--paper-2); border-color:var(--ink); }
+
+  .grid-menu{ display:grid; grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); gap:14px; }
+  .item-card{ background:var(--card); border:1px solid var(--line); border-radius:var(--radius); padding:14px; box-shadow:var(--shadow); }
+  .item-card .cat{ font-family:'IBM Plex Mono',monospace; font-size:10px; text-transform:uppercase; letter-spacing:.08em; color:var(--olive-deep); }
+  .item-card .nm{ font-family:'Fraunces',serif; font-weight:600; font-size:16px; margin:4px 0 10px; }
+  .item-card .row{ display:flex; justify-content:space-between; align-items:center; }
+  .item-card .price{ font-family:'IBM Plex Mono',monospace; font-size:15px; font-weight:600; }
+  .btn-add{ font-family:'IBM Plex Mono',monospace; font-size:11.5px; letter-spacing:.04em; text-transform:uppercase;
+    background:var(--ink); color:var(--paper-2); border:none; padding:7px 12px; border-radius:20px; cursor:pointer; }
+  .btn-add:hover{ background:var(--saffron-deep); }
+  .no-results{ font-family:'IBM Plex Mono',monospace; font-size:13px; color:var(--ink-soft); padding:30px 0; text-align:center; }
+
+  .overlay{ position:fixed; inset:0; background:rgba(34,30,25,0.55); display:none; align-items:flex-start;
+    justify-content:center; padding:40px 16px; overflow-y:auto; z-index:50; }
+  .overlay.active{ display:flex; }
+  .modal{ background:var(--card); width:100%; max-width:560px; border-radius:4px; border:1px solid var(--line);
+    box-shadow:0 30px 60px -20px rgba(0,0,0,0.5); position:relative; }
+  .modal-head{ display:flex; justify-content:space-between; align-items:center; padding:20px 22px 14px; }
+  .modal-head h3{ font-family:'Fraunces',serif; font-size:22px; margin:0; font-weight:700; }
+  .modal-close{ background:none; border:none; font-size:20px; cursor:pointer; color:var(--ink-soft); line-height:1;}
+  .modal-close:hover{ color:var(--brick); }
+  .modal-tear{ border-bottom:1.5px dashed var(--line); margin:0 22px; }
+  .modal-body{ padding:18px 22px 22px; }
+  .receipt{ font-family:'IBM Plex Mono',monospace; font-size:13px; }
+  .receipt .brand{ text-align:center; font-family:'Fraunces',serif; font-weight:700; font-size:17px; margin-bottom:2px;}
+  .receipt .sub{ text-align:center; color:var(--ink-soft); font-size:11.5px; margin-bottom:12px; }
+  .line-item{ display:flex; justify-content:space-between; padding:4px 0; }
+  .line-item .qtyname{ display:flex; gap:8px; align-items:center; }
+  .qty-btn{ width:20px; height:20px; border-radius:4px; border:1px solid var(--line); background:var(--paper-2);
+    cursor:pointer; font-family:'IBM Plex Mono',monospace; font-size:12px; line-height:1; }
+  .totals{ border-top:1.5px dashed var(--line); margin-top:10px; padding-top:8px; }
+  .totals .row{ display:flex; justify-content:space-between; padding:2px 0; }
+  .totals .grand{ font-weight:700; font-size:16px; border-top:1px solid var(--ink); margin-top:6px; padding-top:8px; }
+  .empty-note{ color:var(--ink-soft); text-align:center; padding:18px 0; }
+
+  .modal-actions{ display:flex; gap:10px; margin-top:18px; flex-wrap:wrap; }
+  .btn{ font-family:'IBM Plex Mono',monospace; font-size:12.5px; letter-spacing:.04em; text-transform:uppercase;
+    padding:11px 16px; border-radius:24px; cursor:pointer; border:1.5px solid var(--ink); background:transparent; color:var(--ink); flex:1; text-align:center; }
+  .btn:hover{ background:var(--ink); color:var(--paper-2); }
+  .btn.primary{ background:var(--olive-deep); color:#fff; border-color:var(--olive-deep); }
+  .btn.primary:hover{ background:var(--olive); border-color:var(--olive); }
+  .btn.primary:disabled{ opacity:.4; cursor:not-allowed; background:var(--olive-deep); }
+  .btn.ghost{ border-color:var(--line); color:var(--ink-soft); }
+
+  .mini-search{ margin-top:16px; }
+  .mini-menu{ max-height:220px; overflow-y:auto; margin-top:10px; display:flex; flex-direction:column; gap:6px; }
+  .mini-row{ display:flex; justify-content:space-between; align-items:center; padding:8px 10px; border:1px solid var(--line); border-radius:4px; background:var(--paper-2); }
+  .mini-row .nm{ font-family:'Inter',sans-serif; font-size:13.5px; font-weight:500; }
+  .mini-row .cat2{ font-family:'IBM Plex Mono',monospace; font-size:10px; color:var(--olive-deep); text-transform:uppercase; }
+  .mini-row .price{ font-family:'IBM Plex Mono',monospace; font-size:13px; margin-right:10px; }
+  .mini-add{ width:26px; height:26px; border-radius:50%; border:none; background:var(--ink); color:var(--paper-2); font-size:15px; cursor:pointer; }
+  .mini-add:hover{ background:var(--saffron-deep); }
+
+  .history-list{ display:flex; flex-direction:column; gap:10px; }
+  .history-row{ display:flex; justify-content:space-between; align-items:center; background:var(--card);
+    border:1px solid var(--line); border-radius:4px; padding:14px 16px; box-shadow:var(--shadow); }
+  .history-row .l .t1{ font-family:'Fraunces',serif; font-weight:600; font-size:15px; }
+  .history-row .l .t2{ font-family:'IBM Plex Mono',monospace; font-size:11px; color:var(--ink-soft); margin-top:2px; }
+  .history-row .amt{ font-family:'IBM Plex Mono',monospace; font-weight:600; font-size:16px; }
+  .empty-state{ text-align:center; padding:60px 20px; color:var(--ink-soft); }
+  .empty-state .ic{ font-family:'Fraunces',serif; font-size:15px; font-style:italic; }
+
+  .loading-veil{ position:fixed; inset:0; background:var(--paper); display:flex; align-items:center; justify-content:center;
+    font-family:'IBM Plex Mono',monospace; color:var(--ink-soft); z-index:100; }
+
+  @media (max-width:520px){ .brand-name{ font-size:26px; } .modal{ max-width:100%; } .identity{flex-wrap:wrap;} }
+</style>
+</head>
+<body>
+<div class="loading-veil" id="loading-veil">Loading shared floor data…</div>
+
+<div class="app">
+  <header class="top">
+    <div>
+      <p class="brand-eyebrow">Table Manager · shared live view</p>
+      <h1 class="brand-name">Sarkar Bekari</h1>
+    </div>
+    <div class="identity">
+      <input id="my-name" placeholder="Your name" style="width:110px;">
+      <select id="my-role">
+        <option value="Staff">Staff</option>
+        <option value="Manager">Manager</option>
+      </select>
+    </div>
+  </header>
+
+  <div class="sync-bar">
+    <span class="shared-note">👁 Every device sees the same live tables &amp; bills</span>
+    <span class="sync-dot" id="sync-dot"></span>
+    <span id="sync-label">Synced</span>
+  </div>
+
+  <nav class="tabs">
+    <button data-tab="tables" class="active">Tables</button>
+    <button data-tab="menu">Menu</button>
+    <button data-tab="history">Bill History</button>
+  </nav>
+
+  <section id="tab-tables" class="active">
+    <div class="grid-tables-header">
+      <h2>Floor</h2>
+      <span id="tables-count"></span>
+    </div>
+    <div class="grid-tables" id="tables-grid"></div>
+  </section>
+
+  <section id="tab-menu">
+    <div class="search-wrap">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#221E19" stroke-width="2"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+      <input class="search" id="menu-search" placeholder="Search items — try “croissant” or “chai”…" autocomplete="off">
+    </div>
+    <div class="chip-row" id="menu-chips"></div>
+    <div class="grid-menu" id="menu-grid"></div>
+  </section>
+
+  <section id="tab-history">
+    <div id="history-list" class="history-list"></div>
+  </section>
+</div>
+
+<div class="overlay" id="overlay">
+  <div class="modal" id="modal"></div>
+</div>
+
+<script>
+/* ---------------- Static menu (not shared-state, doesn't change) ---------------- */
+const MENU = [
+  {id:'m1', name:'Sourdough Loaf', category:'Breads', price:180},
+  {id:'m2', name:'Multigrain Loaf', category:'Breads', price:160},
+  {id:'m3', name:'Garlic Bread', category:'Breads', price:140},
+  {id:'m4', name:'Pav Buns (6)', category:'Breads', price:60},
+  {id:'m5', name:'Butter Croissant', category:'Pastries', price:90},
+  {id:'m6', name:'Chocolate Croissant', category:'Pastries', price:110},
+  {id:'m7', name:'Danish Pastry', category:'Pastries', price:100},
+  {id:'m8', name:'Puff Pastry', category:'Pastries', price:70},
+  {id:'m9', name:'Chocolate Truffle Slice', category:'Cakes', price:150},
+  {id:'m10', name:'Red Velvet Slice', category:'Cakes', price:160},
+  {id:'m11', name:'Pineapple Slice', category:'Cakes', price:140},
+  {id:'m12', name:'Black Forest Slice', category:'Cakes', price:150},
+  {id:'m13', name:'Pizza', category:'Snacks', price:120},
+  {id:'m14', name:'Vegetable Puff', category:'Snacks', price:45},
+  {id:'m15', name:'Chicken Puff', category:'Snacks', price:60},
+  {id:'m16', name:'Samosa', category:'Snacks', price:30},
+  {id:'m17', name:'Filter Coffee', category:'Beverages', price:60},
+  {id:'m18', name:'Masala Chai', category:'Beverages', price:40},
+  {id:'m19', name:'Cold Coffee', category:'Beverages', price:90},
+  {id:'m20', name:'Fresh Lime Soda', category:'Beverages', price:70},
+];
+const TAX_RATE = 0.05;
+const STATE_KEY = 'floor-state-v1';
+const POLL_MS = 4000;
+
+/* ---------------- Shared state (lives in cloud storage, not this browser) ---------------- */
+let tables = [];
+let history = [];
+let nextTableNum = 1;
+let stateLoaded = false;
+
+/* ---------------- Local-only UI state ---------------- */
+let activeTab = 'tables';
+let menuSearch = '';
+let menuCategory = 'All';
+let openTableId = null;
+let syncing = false;
+
+function mkTable(num){ return { id:'t'+num, num, status:'available', seatedAt:null, servedBy:null, items:[] }; }
+function defaultState(){
+  return { tables:[1,2,3,4,5,6].map(mkTable), history:[], nextTableNum:7 };
+}
+
+/* ---------------- Storage I/O ---------------- */
+async function loadState(){
+  try{
+    const res = await window.storage.get(STATE_KEY, true);
+    return res ? JSON.parse(res.value) : null;
+  }catch(e){
+    return null; // key doesn't exist yet
+  }
+}
+async function saveState(){
+  setSyncing(true);
+  try{
+    await window.storage.set(STATE_KEY, JSON.stringify({tables, history, nextTableNum}), true);
+  }catch(e){
+    console.error('Save failed', e);
+    document.getElementById('sync-label').textContent = 'Sync failed — will retry';
+  }
+  setSyncing(false);
+}
+function setSyncing(v){
+  syncing = v;
+  const dot = document.getElementById('sync-dot');
+  const label = document.getElementById('sync-label');
+  dot.classList.toggle('syncing', v);
+  label.textContent = v ? 'Syncing…' : 'Synced ' + new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
+}
+
+async function initState(){
+  let remote = await loadState();
+  if(!remote){
+    remote = defaultState();
+    tables = remote.tables; history = remote.history; nextTableNum = remote.nextTableNum;
+    await saveState();
+  } else {
+    tables = remote.tables; history = remote.history; nextTableNum = remote.nextTableNum;
+  }
+  stateLoaded = true;
+  document.getElementById('loading-veil').style.display = 'none';
+  renderAll();
+}
+
+/* poll shared storage so every open screen stays live */
+async function pollState(){
+  if(!stateLoaded) return;
+  const remote = await loadState();
+  if(remote){
+    tables = remote.tables; history = remote.history; nextTableNum = remote.nextTableNum;
+    if(activeTab==='tables') renderTables();
+    if(activeTab==='history') renderHistory();
+    if(openTableId) renderModal();
+  }
+}
+setInterval(pollState, POLL_MS);
+
+/* ---------------- Identity (personal, not shared) ---------------- */
+async function initIdentity(){
+  try{
+    const res = await window.storage.get('my-identity', false);
+    if(res){
+      const id = JSON.parse(res.value);
+      document.getElementById('my-name').value = id.name || '';
+      document.getElementById('my-role').value = id.role || 'Staff';
+    }
+  }catch(e){ /* no identity saved yet */ }
+}
+async function saveIdentity(){
+  const name = document.getElementById('my-name').value.trim();
+  const role = document.getElementById('my-role').value;
+  try{ await window.storage.set('my-identity', JSON.stringify({name, role}), false); }catch(e){}
+}
+document.getElementById('my-name').addEventListener('change', saveIdentity);
+document.getElementById('my-role').addEventListener('change', saveIdentity);
+function whoAmI(){
+  const name = document.getElementById('my-name').value.trim();
+  const role = document.getElementById('my-role').value;
+  return (name || role);
+}
+
+/* ---------------- Helpers ---------------- */
+function fmt(n){ return '₹' + n.toFixed(2); }
+function computeTotals(items){
+  const subtotal = items.reduce((s,i)=> s + i.qty * menuById(i.id).price, 0);
+  const tax = subtotal * TAX_RATE;
+  return { subtotal, tax, total: subtotal + tax };
+}
+function menuById(id){ return MENU.find(m=>m.id===id); }
+function minutesSince(iso){ if(!iso) return 0; return Math.max(0, Math.floor((Date.now()-new Date(iso))/60000)); }
+
+/* ---------------- Tabs ---------------- */
+document.querySelectorAll('nav.tabs button').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    activeTab = btn.dataset.tab;
+    document.querySelectorAll('nav.tabs button').forEach(b=>b.classList.toggle('active', b===btn));
+    document.querySelectorAll('section').forEach(s=>s.classList.remove('active'));
+    document.getElementById('tab-'+activeTab).classList.add('active');
+    renderAll();
+  });
+});
+
+/* ---------------- Render: Tables ---------------- */
+function renderTables(){
+  const grid = document.getElementById('tables-grid');
+  const inUse = tables.filter(t=>t.status!=='available').length;
+  document.getElementById('tables-count').textContent = `${inUse} of ${tables.length} tables in use`;
+  grid.innerHTML = '';
+  tables.forEach(t=>{
+    const totals = computeTotals(t.items);
+    const el = document.createElement('div');
+    el.className = 'ticket';
+    let statusHtml, metaHtml, amtHtml, servedHtml = '';
+    if(t.status==='available'){
+      statusHtml = `<span class="status-pill status-available">Available</span>`;
+      metaHtml = `<div class="meta">Tap to seat guests</div>`;
+      amtHtml = `<div class="amt">—</div>`;
+    } else if(t.status==='occupied'){
+      statusHtml = `<span class="status-pill status-occupied">Occupied</span>`;
+      metaHtml = `<div class="meta">⏱ ${minutesSince(t.seatedAt)}m seated</div>`;
+      amtHtml = `<div class="amt">${fmt(totals.total)}</div>`;
+      servedHtml = t.servedBy ? `<div class="served">Served by ${t.servedBy}</div>` : '';
+    } else {
+      statusHtml = `<span class="status-pill status-ready"><span class="dot-pulse"></span>Ready to pay</span>`;
+      metaHtml = `<div class="meta">⏱ ${minutesSince(t.seatedAt)}m seated</div>`;
+      amtHtml = `<div class="amt">${fmt(totals.total)}</div>`;
+      servedHtml = t.servedBy ? `<div class="served">Served by ${t.servedBy}</div>` : '';
+    }
+    el.innerHTML = `
+      <div class="tnum">Table ${t.num}</div>
+      ${statusHtml}
+      <div class="ticket-tear"></div>
+      ${metaHtml}
+      ${amtHtml}
+      ${servedHtml}
+    `;
+    el.addEventListener('click', ()=> openTable(t.id));
+    grid.appendChild(el);
+  });
+  const addEl = document.createElement('div');
+  addEl.className = 'ticket ticket-add';
+  addEl.innerHTML = `<div class="plus">+</div><div>Add table</div>`;
+  addEl.addEventListener('click', async ()=>{
+    tables.push(mkTable(nextTableNum++));
+    renderTables();
+    await saveState();
+  });
+  grid.appendChild(addEl);
+}
+
+/* ---------------- Render: Menu tab ---------------- */
+function renderMenuChips(){
+  const cats = ['All', ...new Set(MENU.map(m=>m.category))];
+  const row = document.getElementById('menu-chips');
+  row.innerHTML = '';
+  cats.forEach(c=>{
+    const chip = document.createElement('button');
+    chip.className = 'chip' + (menuCategory===c ? ' active' : '');
+    chip.textContent = c;
+    chip.addEventListener('click', ()=>{ menuCategory = c; renderMenuGrid(); renderMenuChips(); });
+    row.appendChild(chip);
+  });
+}
+function filteredMenu(term, cat){
+  const t = term.trim().toLowerCase();
+  return MENU.filter(m => (cat==='All' || m.category===cat) && (t==='' || m.name.toLowerCase().includes(t)));
+}
+function renderMenuGrid(){
+  const grid = document.getElementById('menu-grid');
+  const items = filteredMenu(menuSearch, menuCategory);
+  if(items.length===0){
+    grid.innerHTML = `<div class="no-results" style="grid-column:1/-1;">No items match "${menuSearch}". Try a different search.</div>`;
+    return;
+  }
+  grid.innerHTML = '';
+  items.forEach(m=>{
+    const el = document.createElement('div');
+    el.className = 'item-card';
+    el.innerHTML = `
+      <div class="cat">${m.category}</div>
+      <div class="nm">${m.name}</div>
+      <div class="row">
+        <span class="price">${fmt(m.price)}</span>
+        <button class="btn-add">Add to table</button>
+      </div>
+    `;
+    el.querySelector('.btn-add').addEventListener('click', ()=> pickTableForItem(m.id));
+    grid.appendChild(el);
+  });
+}
+document.getElementById('menu-search').addEventListener('input', (e)=>{ menuSearch = e.target.value; renderMenuGrid(); });
+
+function pickTableForItem(itemId){
+  const eligible = tables.filter(t=>t.status!=='available');
+  if(eligible.length===0){ alert('No tables are seated yet. Seat a table first from the Tables tab.'); return; }
+  if(eligible.length===1){ addItemToTable(eligible[0].id, itemId); return; }
+  const pick = prompt('Add to which table number?\n' + eligible.map(t=>t.num).join(', '));
+  const t = eligible.find(t=>String(t.num)===String(pick).trim());
+  if(t) addItemToTable(t.id, itemId);
+}
+async function addItemToTable(tableId, itemId){
+  const t = tables.find(t=>t.id===tableId);
+  const existing = t.items.find(i=>i.id===itemId);
+  if(existing) existing.qty += 1; else t.items.push({id:itemId, qty:1});
+  if(t.status==='available'){ t.status='occupied'; t.seatedAt = new Date().toISOString(); t.servedBy = whoAmI(); }
+  renderAll();
+  await saveState();
+}
+
+/* ---------------- Table Modal ---------------- */
+async function openTable(id){
+  openTableId = id;
+  const t = tables.find(t=>t.id===id);
+  if(t.status==='available'){ t.status='occupied'; t.seatedAt = new Date().toISOString(); t.servedBy = whoAmI(); }
+  renderModal();
+  document.getElementById('overlay').classList.add('active');
+  await saveState();
+}
+function closeModal(){
+  document.getElementById('overlay').classList.remove('active');
+  openTableId = null;
+  renderTables();
+}
+document.getElementById('overlay').addEventListener('click', (e)=>{ if(e.target.id==='overlay') closeModal(); });
+
+function renderModal(){
+  const t = tables.find(t=>t.id===openTableId);
+  if(!t){ closeModal(); return; }
+  const modal = document.getElementById('modal');
+  const totals = computeTotals(t.items);
+  const dateStr = t.seatedAt ? new Date(t.seatedAt).toLocaleDateString('en-GB') : '—';
+  const seatedStr = t.seatedAt ? new Date(t.seatedAt).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}) : '—';
+
+  let itemsHtml = '';
+  if(t.items.length===0){
+    itemsHtml = `<div class="empty-note">No items yet. Search below to add something.</div>`;
+  } else {
+    itemsHtml = t.items.map(i=>{
+      const m = menuById(i.id);
+      return `<div class="line-item">
+        <div class="qtyname">
+          <button class="qty-btn" data-act="dec" data-id="${i.id}">−</button>
+          <span>${m.name} × ${i.qty}</span>
+          <button class="qty-btn" data-act="inc" data-id="${i.id}">+</button>
+        </div>
+        <span>${fmt(m.price * i.qty)}</span>
+      </div>`;
+    }).join('');
+  }
+
+  modal.innerHTML = `
+    <div class="modal-head">
+      <h3>Bill — Table ${t.num}</h3>
+      <button class="modal-close" id="modal-x">✕</button>
+    </div>
+    <div class="modal-tear"></div>
+    <div class="modal-body">
+      <div class="receipt">
+        <div class="brand">Sarkar Bekari</div>
+        <div class="sub">${dateStr} · seated ${seatedStr} · Served by ${t.servedBy || 'Staff'}</div>
+        ${itemsHtml}
+        ${t.items.length ? `
+        <div class="totals">
+          <div class="row"><span>Subtotal</span><span>${fmt(totals.subtotal)}</span></div>
+          <div class="row"><span>Tax (5%)</span><span>${fmt(totals.tax)}</span></div>
+          <div class="row grand"><span>Total</span><span>${fmt(totals.total)}</span></div>
+        </div>` : ''}
+      </div>
+
+      <div class="mini-search">
+        <div class="search-wrap">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#221E19" stroke-width="2"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <input class="search" id="modal-search" placeholder="Search items to add…" autocomplete="off">
+        </div>
+        <div class="mini-menu" id="modal-menu"></div>
+      </div>
+
+      <div class="modal-actions">
+        <button class="btn ghost" id="btn-print">Print</button>
+        <button class="btn primary" id="btn-paid" ${t.items.length===0 ? 'disabled':''}>Mark paid &amp; free table</button>
+      </div>
+    </div>
+  `;
+
+  document.getElementById('modal-x').addEventListener('click', closeModal);
+  document.getElementById('btn-print').addEventListener('click', ()=> window.print());
+  document.getElementById('btn-paid').addEventListener('click', ()=> markPaid(t.id));
+  modal.querySelectorAll('.qty-btn').forEach(b=>{
+    b.addEventListener('click', async ()=>{
+      const id = b.dataset.id;
+      const item = t.items.find(i=>i.id===id);
+      if(b.dataset.act==='inc') item.qty += 1;
+      else { item.qty -= 1; if(item.qty<=0) t.items = t.items.filter(i=>i.id!==id); }
+      renderModal();
+      await saveState();
+    });
+  });
+
+  const searchInput = document.getElementById('modal-search');
+  searchInput.addEventListener('input', ()=> renderModalMenu(t, searchInput.value));
+  renderModalMenu(t, '');
+}
+
+function renderModalMenu(t, term){
+  const box = document.getElementById('modal-menu');
+  const items = filteredMenu(term, 'All');
+  if(items.length===0){ box.innerHTML = `<div class="no-results">No items match "${term}".</div>`; return; }
+  box.innerHTML = items.map(m=>`
+    <div class="mini-row">
+      <div><div class="nm">${m.name}</div><div class="cat2">${m.category}</div></div>
+      <div style="display:flex;align-items:center;">
+        <span class="price">${fmt(m.price)}</span>
+        <button class="mini-add" data-id="${m.id}">+</button>
+      </div>
+    </div>
+  `).join('');
+  box.querySelectorAll('.mini-add').forEach(b=>{
+    b.addEventListener('click', async ()=>{
+      const id = b.dataset.id;
+      const existing = t.items.find(i=>i.id===id);
+      if(existing) existing.qty += 1; else t.items.push({id, qty:1});
+      renderModal();
+      document.getElementById('modal-search').value = term;
+      document.getElementById('modal-search').focus();
+      await saveState();
+    });
+  });
+}
+
+async function markPaid(tableId){
+  const t = tables.find(t=>t.id===tableId);
+  const totals = computeTotals(t.items);
+  history.unshift({
+    tableNum: t.num,
+    items: t.items.map(i=>({...i})),
+    total: totals.total,
+    servedBy: t.servedBy,
+    paidBy: whoAmI(),
+    paidAt: new Date().toISOString(),
+  });
+  t.status = 'available'; t.items = []; t.seatedAt = null; t.servedBy = null;
+  closeModal();
+  await saveState();
+  renderAll();
+}
+
+/* ---------------- Render: History ---------------- */
+function renderHistory(){
+  const list = document.getElementById('history-list');
+  if(history.length===0){
+    list.innerHTML = `<div class="empty-state"><div class="ic">No bills settled yet — closed tickets will line up here for everyone to see.</div></div>`;
+    return;
+  }
+  list.innerHTML = history.map(h=>`
+    <div class="history-row">
+      <div class="l">
+        <div class="t1">Table ${h.tableNum}</div>
+        <div class="t2">${new Date(h.paidAt).toLocaleDateString('en-GB')} · ${new Date(h.paidAt).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})} · ${h.items.reduce((s,i)=>s+i.qty,0)} items · served by ${h.servedBy||'—'} · paid out by ${h.paidBy||'—'}</div>
+      </div>
+      <div class="amt">${fmt(h.total)}</div>
+    </div>
+  `).join('');
+}
+
+/* ---------------- Master render ---------------- */
+function renderAll(){ renderTables(); renderMenuChips(); renderMenuGrid(); renderHistory(); }
+
+/* ---------------- Boot ---------------- */
+initIdentity();
+initState();
+</script>
+</body>
+</html>
